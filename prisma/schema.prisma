@@ -1,0 +1,93 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Rol {
+  ADMIN
+  CLIENTE
+}
+
+model Usuario {
+  id            String   @id @default(cuid())
+  email         String   @unique
+  // Vacía en cuentas creadas con Google (no tienen contraseña)
+  password      String?
+  googleId      String?  @unique
+  nombre        String?
+  // Vacío en cuentas creadas con Google (el botón de Google no pide estos datos)
+  telefono      String?
+  // Qué repuesto necesita el cliente, escrito al registrarse
+  comentario    String?
+  rol           Rol      @default(CLIENTE)
+  creadoEn      DateTime @default(now())
+  actualizadoEn DateTime @updatedAt
+
+  // Verificación de email con código de 6 dígitos
+  emailVerificado Boolean   @default(false)
+  codigoHash      String?
+  codigoExpira    DateTime?
+  codigoIntentos  Int       @default(0)
+  codigoEnviadoEn DateTime?
+}
+
+// Textos editables del sitio (inicio, nosotros, contacto). Una sola fila con id "sitio".
+model ContenidoSitio {
+  id            String   @id @default("sitio")
+  datos         Json
+  actualizadoEn DateTime @updatedAt
+}
+
+model Marca {
+  id      String   @id @default(cuid())
+  nombre    String     @unique
+  modelos   Modelo[]
+  repuestos Repuesto[]
+}
+
+model Modelo {
+  id             String           @id @default(cuid())
+  nombre         String
+  marca          Marca            @relation(fields: [marcaId], references: [id])
+  marcaId        String
+  compatibilidad Compatibilidad[]
+}
+
+model Categoria {
+  id          String     @id @default(cuid())
+  nombre      String     @unique
+  descripcion String?
+  imagen      String?
+  repuestos   Repuesto[]
+}
+
+model Repuesto {
+  id             String           @id @default(cuid())
+  sku            String           @unique
+  nombre         String
+  descripcion    String?
+  precio         Decimal
+  stock          Int              @default(0)
+  imagenes       String[]
+  categoria      Categoria        @relation(fields: [categoriaId], references: [id])
+  categoriaId    String
+  // Marcas a las que sirve el repuesto, aunque no se indiquen modelos concretos
+  marcas         Marca[]
+  compatibilidad Compatibilidad[]
+  creadoEn       DateTime         @default(now())
+  actualizadoEn  DateTime         @updatedAt
+}
+
+model Compatibilidad {
+  id         String   @id @default(cuid())
+  repuesto   Repuesto @relation(fields: [repuestoId], references: [id])
+  repuestoId String
+  modelo     Modelo   @relation(fields: [modeloId], references: [id])
+  modeloId   String
+
+  @@unique([repuestoId, modeloId])
+}
