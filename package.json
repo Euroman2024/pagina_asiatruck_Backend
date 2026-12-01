@@ -15,7 +15,7 @@
     "start": "nest start",
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
-    "start:prod": "node dist/main",
+    "start:prod": "prisma migrate deploy && node dist/scripts/create-admin.js --al-arrancar && node dist/main",
     "lint": "oxlint src/ test/",
     "test": "jest",
     "test:watch": "jest --watch",
