@@ -1,9 +1,12 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { Prisma } from '../generated/prisma/client';
 import { SincronizarRepuestoDto } from './dto/sincronizar-repuesto.dto';
+import { SincronizarCatalogoDto } from './dto/sincronizar-catalogo.dto';
 
 type Tx = Prisma.TransactionClient;
+
+const limpiar = (texto: string) => texto.replace(/\s+/g, ' ').trim();
 
 /** Recibe los repuestos del sistema de proformas y los crea o actualiza en la web por SKU */
 @Injectable()
@@ -55,6 +58,69 @@ export class SincronizacionService {
         },
       });
       return { accion: 'creado', id: creado.id, sku };
+    });
+  }
+
+  /** Repuesto eliminado, inactivo o descontinuado en proformas: se quita de la web */
+  async eliminarRepuesto(skuRecibido: string) {
+    const sku = skuRecibido.trim();
+    const repuesto = await this.prisma.repuesto.findUnique({ where: { sku } });
+    if (!repuesto) return { accion: 'no_existia', sku };
+    await this.prisma.$transaction([
+      this.prisma.compatibilidad.deleteMany({ where: { repuestoId: repuesto.id } }),
+      this.prisma.repuesto.delete({ where: { id: repuesto.id } }),
+    ]);
+    return { accion: 'eliminado', sku };
+  }
+
+  /**
+   * Categoría o marca creada, renombrada o desactivada en proformas.
+   * Se busca por el nombre anterior (si se renombró) o por el nombre, sin distinguir mayúsculas.
+   */
+  async sincronizarCatalogo(dto: SincronizarCatalogoDto) {
+    const nombre = limpiar(dto.nombre);
+    const anterior = limpiar(dto.nombre_anterior ?? '') || nombre;
+    const singular = dto.tipo === 'marca' ? 'marca' : 'categoría';
+
+    return this.prisma.$transaction(async (tx) => {
+      const tabla = dto.tipo === 'marca' ? tx.marca : tx.categoria;
+      // Prisma no permite una unión de delegados en las llamadas: se tipa como el de categoría
+      const delegado = tabla as unknown as Tx['categoria'];
+      const porNombre = (n: string) => delegado.findFirst({ where: { nombre: { equals: n, mode: 'insensitive' } } });
+      const actual = await porNombre(anterior);
+
+      if (dto.accion === 'eliminar') {
+        if (!actual) return { accion: 'no_existia', nombre };
+        if (dto.tipo === 'categoria') {
+          const enUso = await tx.repuesto.count({ where: { categoriaId: actual.id } });
+          if (enUso > 0) {
+            throw new ConflictException(`En la página web la categoría "${actual.nombre}" tiene ${enUso} ${enUso === 1 ? 'repuesto' : 'repuestos'}`);
+          }
+          await tx.categoria.delete({ where: { id: actual.id } });
+        } else {
+          const modelos = await tx.modelo.count({ where: { marcaId: actual.id } });
+          if (modelos > 0) {
+            throw new ConflictException(`En la página web la marca "${actual.nombre}" tiene ${modelos} ${modelos === 1 ? 'modelo' : 'modelos'}: elimínalos allá primero`);
+          }
+          await tx.marca.delete({ where: { id: actual.id } });
+        }
+        return { accion: 'eliminada', nombre: actual.nombre };
+      }
+
+      // guardar
+      if (actual) {
+        const otra = await delegado.findFirst({
+          where: { nombre: { equals: nombre, mode: 'insensitive' }, NOT: { id: actual.id } },
+        });
+        if (otra) throw new ConflictException(`En la página web ya existe otra ${singular} llamada "${otra.nombre}"`);
+        if (actual.nombre === nombre) return { accion: 'sin_cambios', id: actual.id, nombre };
+        await delegado.update({ where: { id: actual.id }, data: { nombre } });
+        return { accion: 'renombrada', id: actual.id, nombre };
+      }
+      const yaExiste = await porNombre(nombre);
+      if (yaExiste) return { accion: 'sin_cambios', id: yaExiste.id, nombre: yaExiste.nombre };
+      const creada = await delegado.create({ data: { nombre } });
+      return { accion: 'creada', id: creada.id, nombre };
     });
   }
 

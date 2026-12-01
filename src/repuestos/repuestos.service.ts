@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { ProformasClienteService } from '../sincronizacion/proformas-cliente.service';
 import { CreateRepuestoDto } from './dto/create-repuesto.dto';
@@ -62,10 +62,22 @@ export class RepuestosService {
     return { ...actualizado, sincronizacionProformas: await this.proformas.enviarRepuesto(id, anterior?.sku) };
   }
 
-  remove(id: string) {
-    return this.prisma.$transaction([
+  /**
+   * Se borra de la web; en proformas queda INACTIVO (conserva su historial de kárdex).
+   * Si proformas lo rechaza no se borra aquí; si no responde, se borra igual y se avisa.
+   */
+  async remove(id: string) {
+    const repuesto = await this.prisma.repuesto.findUnique({ where: { id }, select: { sku: true } });
+    if (!repuesto) throw new NotFoundException('Repuesto no encontrado');
+
+    const sincronizacionProformas = await this.proformas.eliminarRepuesto(repuesto.sku);
+    if (!sincronizacionProformas.ok && !sincronizacionProformas.sinConexion) {
+      throw new ConflictException(`El sistema de proformas no lo permite: ${sincronizacionProformas.error}`);
+    }
+    await this.prisma.$transaction([
       this.prisma.compatibilidad.deleteMany({ where: { repuestoId: id } }),
       this.prisma.repuesto.delete({ where: { id } }),
     ]);
+    return { id, sku: repuesto.sku, sincronizacionProformas };
   }
 }
