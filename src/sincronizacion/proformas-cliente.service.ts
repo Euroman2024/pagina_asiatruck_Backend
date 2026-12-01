@@ -35,7 +35,12 @@ export class ProformasClienteService {
     try {
       const respuesta = await fetch(process.env.PROFORMAS_SYNC_URL!, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-clave-sincronizacion': process.env.SYNC_API_KEY! },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-clave-sincronizacion': process.env.SYNC_API_KEY!,
+          // El sistema de proformas está detrás de ngrok: evita su página de aviso
+          'ngrok-skip-browser-warning': '1',
+        },
         body: JSON.stringify({
           sku: repuesto.sku,
           sku_anterior: skuAnterior && skuAnterior !== repuesto.sku ? skuAnterior : undefined,
