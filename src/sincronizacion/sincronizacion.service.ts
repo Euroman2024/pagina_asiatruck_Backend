@@ -23,7 +23,9 @@ export class SincronizacionService {
 
       const datos = {
         ...(dto.nombre !== undefined && { nombre: dto.nombre.trim() }),
-        ...(dto.descripcion !== undefined && { descripcion: dto.descripcion?.trim() || null }),
+        // Lo que llega como descripción son las notas internas de proformas: no se guardan en la web
+        // (y si quedaron de antes, se borran en la próxima sincronización del repuesto)
+        ...(dto.descripcion !== undefined && { descripcion: null }),
         ...(dto.precio !== undefined && { precio: dto.precio }),
         ...(dto.stock !== undefined && { stock: dto.stock }),
         ...(dto.imagenes !== undefined && { imagenes: dto.imagenes }),
@@ -49,7 +51,7 @@ export class SincronizacionService {
         data: {
           sku,
           nombre: datos.nombre,
-          descripcion: datos.descripcion ?? null,
+          descripcion: null,
           precio: datos.precio,
           stock: datos.stock ?? 0,
           imagenes: datos.imagenes ?? [],

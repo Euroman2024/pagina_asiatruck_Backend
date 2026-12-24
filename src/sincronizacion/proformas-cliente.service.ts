@@ -44,7 +44,9 @@ export class ProformasClienteService {
       sku: repuesto.sku,
       sku_anterior: skuAnterior && skuAnterior !== repuesto.sku ? skuAnterior : undefined,
       nombre: repuesto.nombre,
-      descripcion: repuesto.descripcion,
+      // Las notas viven en proformas y la web no las guarda: solo se mandan si se escribieron en el
+      // panel. Si se mandara vacía, proformas borraría sus notas al editar el precio o las fotos.
+      ...(repuesto.descripcion?.trim() && { descripcion: repuesto.descripcion }),
       precio: Number(repuesto.precio),
       categoria: repuesto.categoria.nombre,
       marcas: repuesto.marcas.map((m) => m.nombre),
