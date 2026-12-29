@@ -40,7 +40,7 @@ export class ProformasClienteService {
     });
     if (!repuesto) return { ok: false, error: 'El repuesto no existe' };
 
-    return this.post(null, `el repuesto ${repuesto.sku}`, {
+    const resultado = await this.post(null, `el repuesto ${repuesto.sku}`, {
       sku: repuesto.sku,
       sku_anterior: skuAnterior && skuAnterior !== repuesto.sku ? skuAnterior : undefined,
       nombre: repuesto.nombre,
@@ -52,6 +52,14 @@ export class ProformasClienteService {
       marcas: repuesto.marcas.map((m) => m.nombre),
       imagenes: repuesto.imagenes,
     });
+
+    // Proformas responde con el código cliente (lo genera si el repuesto no tenía): es el que se publica
+    const codigoCliente = resultado.datos?.codigo_cliente;
+    if (resultado.ok && typeof codigoCliente === 'string' && codigoCliente.trim() && codigoCliente !== repuesto.codigoCliente) {
+      await this.prisma.repuesto.update({ where: { id }, data: { codigoCliente: codigoCliente.trim() } });
+    }
+    const { datos: _datos, ...envio } = resultado;
+    return envio;
   }
 
   /** El repuesto se eliminó en la web: en proformas queda inactivo (conserva su historial de kárdex) */
@@ -81,7 +89,11 @@ export class ProformasClienteService {
     });
   }
 
-  private async post(recurso: string | null, que: string, cuerpo: object): Promise<ResultadoEnvio> {
+  private async post(
+    recurso: string | null,
+    que: string,
+    cuerpo: object,
+  ): Promise<ResultadoEnvio & { datos?: Record<string, unknown> }> {
     const url = new URL(process.env.PROFORMAS_SYNC_URL!.trim());
     if (recurso) url.searchParams.set('recurso', recurso);
 
@@ -97,7 +109,10 @@ export class ProformasClienteService {
         body: JSON.stringify(cuerpo),
         signal: AbortSignal.timeout(10_000),
       });
-      if (respuesta.ok) return { ok: true };
+      if (respuesta.ok) {
+        const datos = (await respuesta.json().catch(() => ({}))) as Record<string, unknown>;
+        return { ok: true, datos };
+      }
 
       const datos = (await respuesta.json().catch(() => ({}))) as { error?: string; message?: string };
       const mensaje = datos.error ?? datos.message ?? `Proformas respondió ${respuesta.status}`;

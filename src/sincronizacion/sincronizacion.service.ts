@@ -26,6 +26,7 @@ export class SincronizacionService {
         // Lo que llega como descripción son las notas internas de proformas: no se guardan en la web
         // (y si quedaron de antes, se borran en la próxima sincronización del repuesto)
         ...(dto.descripcion !== undefined && { descripcion: null }),
+        ...(dto.codigo_cliente !== undefined && { codigoCliente: dto.codigo_cliente?.trim() || null }),
         ...(dto.precio !== undefined && { precio: dto.precio }),
         ...(dto.stock !== undefined && { stock: dto.stock }),
         ...(dto.imagenes !== undefined && { imagenes: dto.imagenes }),
@@ -52,6 +53,7 @@ export class SincronizacionService {
           sku,
           nombre: datos.nombre,
           descripcion: null,
+          codigoCliente: datos.codigoCliente ?? null,
           precio: datos.precio,
           stock: datos.stock ?? 0,
           imagenes: datos.imagenes ?? [],

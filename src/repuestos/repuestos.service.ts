@@ -36,11 +36,21 @@ export class RepuestosService {
     return { ...creado, sincronizacionProformas: await this.proformas.enviarRepuesto(creado.id) };
   }
 
+  /** Catálogo público: sin el SKU (código interno de bodega) */
   findAll() {
-    return this.prisma.repuesto.findMany({ include: INCLUDE_COMPLETO });
+    return this.prisma.repuesto.findMany({ include: INCLUDE_COMPLETO, omit: { sku: true } });
   }
 
   findOne(id: string) {
+    return this.prisma.repuesto.findUnique({ where: { id }, include: INCLUDE_COMPLETO, omit: { sku: true } });
+  }
+
+  /** Panel de administración: con el SKU */
+  findAllAdmin() {
+    return this.prisma.repuesto.findMany({ include: INCLUDE_COMPLETO });
+  }
+
+  findOneAdmin(id: string) {
     return this.prisma.repuesto.findUnique({ where: { id }, include: INCLUDE_COMPLETO });
   }
 

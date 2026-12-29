@@ -23,6 +23,21 @@ export class RepuestosController {
     return this.repuestosService.findAll();
   }
 
+  // Con el SKU (código interno): solo el administrador. Va antes de ':id'
+  @Get('admin')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Rol.ADMIN)
+  findAllAdmin() {
+    return this.repuestosService.findAllAdmin();
+  }
+
+  @Get('admin/:id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Rol.ADMIN)
+  findOneAdmin(@Param('id') id: string) {
+    return this.repuestosService.findOneAdmin(id);
+  }
+
   @Get(':id')
   findOne(@Param('id') id: string) {
     return this.repuestosService.findOne(id);

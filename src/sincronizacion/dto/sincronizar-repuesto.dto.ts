@@ -19,6 +19,12 @@ export class SincronizarRepuestoDto {
   @IsString()
   descripcion?: string | null;
 
+  /** Código cliente: el que se muestra al público en vez del código interno */
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  codigo_cliente?: string | null;
+
   /** Precio unitario sin IVA */
   @IsOptional()
   @IsNumber()

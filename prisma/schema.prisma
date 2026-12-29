@@ -68,6 +68,8 @@ model Categoria {
 model Repuesto {
   id             String           @id @default(cuid())
   sku            String           @unique
+  // Código que ve el público (el SKU es el código interno de bodega y no se publica)
+  codigoCliente  String?
   nombre         String
   descripcion    String?
   precio         Decimal
